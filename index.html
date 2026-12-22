@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FTTH Field Portal</title>
+  <style>
+    :root {
+      --bg-dark: #07111e;
+      --card-bg: rgba(16, 30, 48, 0.72);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --green: #34d399;
+      --red: #f87171;
+      --yellow: #fbbf24;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: radial-gradient(circle at top right, #0f2942, var(--bg-dark) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+
+    .glass {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 17, 30, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand h1 { font-size: 18px; font-weight: 700; color: #7dd3fc; }
+    .sync-status { font-size: 11px; display: flex; align-items: center; gap: 6px; color: var(--muted); margin-top: 2px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    .header-actions { display: flex; gap: 8px; }
+
+    .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+
+    .page { display: none; animation: fadeIn 0.2s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .btn {
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: linear-gradient(135deg, #38bdf8, #0284c7); border: none; color: #041320; }
+    .btn-danger { background: rgba(248, 113, 113, 0.15); border-color: rgba(248, 113, 113, 0.4); color: var(--red); }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .stat-card { text-align: center; padding: 14px 10px; }
+    .stat-label { font-size: 11px; color: var(--muted); letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 4px; }
+    .stat-val { font-size: 26px; font-weight: 800; }
+    .c-blue { color: var(--accent); }
+    .c-green { color: var(--green); }
+    .c-red { color: var(--red); }
+    .c-yellow { color: var(--yellow); }
+
+    .section-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    .search-box {
+      width: 100%;
+      background: rgba(7, 17, 30, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 10px;
+    }
+    .search-box:focus { border-color: var(--accent); }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(255,255,255,0.05);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #041320; font-weight: 700; border-color: var(--accent); }
+
+    .record-card { margin-bottom: 10px; position: relative; }
+    .record-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .record-name { font-size: 15px; font-weight: 700; }
+    .record-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; white-space: nowrap; }
+    .badge-Active { background: rgba(52,211,153,0.18); color: var(--green); }
+    .badge-Faulty { background: rgba(248,113,113,0.18); color: var(--red); }
+    .badge-Disconnected { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    .badge-Shifted { background: rgba(251,191,36,0.18); color: var(--yellow); }
+
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; color: #cbd5e1; margin-top: 8px; }
+    .card-actions { display: flex; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+
+    /* Progress bar for JC Box ports */
+    .port-bar { width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+    .port-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 68px;
+      background: rgba(7, 17, 30, 0.94);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--card-border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 50;
+    }
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-item span.icon { font-size: 18px; }
+    .nav-item.active { color: var(--accent); }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: block; }
+    .modal-box { max-width: 500px; margin: 20px auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { font-size: 17px; color: #7dd3fc; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .full { grid-column: span 2; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      background: rgba(7, 17, 30, 0.8);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .photo-box { background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; padding: 10px; }
+    .empty { text-align: center; color: var(--muted); padding: 26px 12px; font-size: 13px; }
+    .toast {
+      position: fixed;
+      bottom: 80px; left: 50%;
+      transform: translateX(-50%);
+      background: var(--green);
+      color: #041320;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 200;
+      display: none;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="brand">
+      <h1>FTTH Field Portal</h1>
+      <div class="sync-status">
+        <span class="dot" id="syncDot"></span>
+        <span id="syncText">Connecting...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn" onclick="syncData()">↻ Sync</button>
+      <button class="btn" onclick="exportCSV()">↓ CSV</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- PAGE 1: DASHBOARD -->
+    <section id="page-dashboard" class="page active">
+      <div class="stats-grid">
+        <div class="glass stat-card">
+          <div class="stat-label">Total Customers</div>
+          <div class="stat-val" id="statTotal">0</div>
+        </div>
+        <div class="glass stat-card">
+          <div class="stat-label">Active</div>
+          <div class="stat-val c-green" id="statActive">0</div>
+        </div>
+        <div class="glass stat-card">
+          <div class="stat-label">Faulty</div>
+          <div class="stat-val c-red" id="statFaulty">0</div>
+        </div>
+        <div class="glass stat-card">
+          <div class="stat-label">Avg Couplers</div>
+          <div class="stat-val c-blue" id="statCouplers">0</div>
+        </div>
+      </div>
+
+      <div class="glass" style="margin-bottom:14px;">
+        <div class="section-title">
+          <span>📍 JC Box / Splitter Summary</span>
+          <button class="btn btn-primary" style="padding:5px 10px; font-size:12px;" onclick="switchPage('jcboxes')">Open</button>
+        </div>
+        <div class="stats-grid" style="margin-bottom:0;">
+          <div class="glass stat-card" style="padding:10px; background:rgba(0,0,0,0.2);">
+            <div class="stat-label">Total JC Boxes</div>
+            <div class="stat-val c-blue" id="statJcCount" style="font-size:22px;">0</div>
+          </div>
+          <div class="glass stat-card" style="padding:10px; background:rgba(0,0,0,0.2);">
+            <div class="stat-label">Free Ports</div>
+            <div class="stat-val c-yellow" id="statFreePorts" style="font-size:22px;">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass">
+        <div class="section-title">Quick Actions</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <button class="btn btn-primary" onclick="openCustomerModal()">+ Add Customer</button>
+          <button class="btn" onclick="openJcModal()">+ Add JC Box</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: CUSTOMERS -->
+    <section id="page-customers" class="page">
+      <div class="section-title">
+        <span>👥 Customers</span>
+        <button class="btn btn-primary" onclick="openCustomerModal()">+ Add</button>
+      </div>
+      <div class="glass" style="margin-bottom:12px;">
+        <input type="text" class="search-box" id="searchCustomer" placeholder="Search Name, Mobile/ID, Box, Port, Area..." oninput="renderCustomers()" />
+        <div class="chips" id="statusChips">
+          <button class="chip active" onclick="setFilter('All', this)">All</button>
+          <button class="chip" onclick="setFilter('Active', this)">Active</button>
+          <button class="chip" onclick="setFilter('Faulty', this)">Faulty</button>
+          <button class="chip" onclick="setFilter('Disconnected', this)">Disconnected</button>
+          <button class="chip" onclick="setFilter('Shifted', this)">Shifted</button>
+        </div>
+      </div>
+      <div id="customerList"></div>
+    </section>
+
+    <!-- PAGE 3: JC BOXES / AREA MAP -->
+    <section id="page-jcboxes" class="page">
+      <div class="section-title">
+        <span>📍 Area / JC Boxes</span>
+        <button class="btn btn-primary" onclick="openJcModal()">+ Add Box</button>
+      </div>
+      <div class="glass" style="margin-bottom:12px;">
+        <input type="text" class="search-box" style="margin-bottom:0;" id="searchJc" placeholder="Search JC Box Name, Area, Landmark..." oninput="renderJcBoxes()" />
+      </div>
+      <div id="jcList"></div>
+    </section>
+
+    <!-- PAGE 4: FAULTS & ALERTS -->
+    <section id="page-faults" class="page">
+      <div class="section-title">
+        <span>⚠️ Faults & Low Power</span>
+      </div>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:12px;">
+        Yahan sirf <b>Faulty</b> customers aur <b>-27 dBm ya usse kam</b> signal wale connections dikhte hain.
+      </p>
+      <div id="faultList"></div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-page="dashboard" onclick="switchPage('dashboard')">
+      <span class="icon">🏠</span><span>Home</span>
+    </button>
+    <button class="nav-item" data-page="customers" onclick="switchPage('customers')">
+      <span class="icon">👥</span><span>Customers</span>
+    </button>
+    <button class="nav-item" data-page="jcboxes" onclick="switchPage('jcboxes')">
+      <span class="icon">📍</span><span>JC Boxes</span>
+    </button>
+    <button class="nav-item" data-page="faults" onclick="switchPage('faults')">
+      <span class="icon">⚠️</span><span>Faults</span>
+    </button>
+  </nav>
+
+  <!-- ADD CUSTOMER MODAL -->
+  <div class="modal-backdrop" id="customerModal">
+    <div class="glass modal-box">
+      <div class="modal-header">
+        <h2>Add New Customer</h2>
+        <button class="btn" onclick="closeModals()">✕</button>
+      </div>
+      <form id="customerForm" onsubmit="saveCustomer(event)">
+        <div class="form-grid">
+          <div class="full"><label>Customer Name *</label><input required id="cName" placeholder="e.g. Ashok" /></div>
+          <div class="full"><label>Mobile / User ID</label><input id="cMobile" placeholder="e.g. 9876543210" /></div>
+          <div class="full"><label>Area / Location</label><input id="cLocation" placeholder="e.g. Shyam Nagar" /></div>
+          <div><label>JC Box Name</label><input id="cBox" placeholder="e.g. JC-01 Park" /></div>
+          <div><label>Port No</label><input id="cPort" placeholder="e.g. Port 3" /></div>
+          <div>
+            <label>Fiber Color</label>
+            <select id="cColor">
+              <option>Blue</option><option>Orange</option><option>Green</option><option>Brown</option>
+              <option>Slate</option><option>White</option><option>Red</option><option>Black</option>
+              <option>Yellow</option><option>Violet</option><option>Rose</option><option>Aqua</option>
+            </select>
+          </div>
+          <div><label>Couplers</label><input type="number" id="cCouplers" placeholder="e.g. 2" /></div>
+          <div><label>Power (dBm)</label><input id="cPower" placeholder="e.g. -21" /></div>
+          <div>
+            <label>Status</label>
+            <select id="cStatus">
+              <option>Active</option><option>Faulty</option><option>Disconnected</option><option>Shifted</option>
+            </select>
+          </div>
+          <div class="full"><label>Extra Note (optional)</label><input id="cNote" placeholder="Any landmark or issue" /></div>
+          <div class="full photo-box">
+            <label>JC Box / Router / Power Meter Photo</label>
+            <input type="file" id="cPhoto" accept="image/*" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
+          <button type="button" class="btn" onclick="closeModals()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveCustomerBtn">Save to Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT JC BOX MODAL -->
+  <div class="modal-backdrop" id="jcModal">
+    <div class="glass modal-box">
+      <div class="modal-header">
+        <h2 id="jcModalTitle">Add JC Box</h2>
+        <button class="btn" onclick="closeModals()">✕</button>
+      </div>
+      <form id="jcForm" onsubmit="saveJcBox(event)">
+        <input type="hidden" id="jcEditId" />
+        <div class="form-grid">
+          <div class="full"><label>JC Box Name / Code *</label><input required id="jName" placeholder="e.g. JC-01 (Park Back)" /></div>
+          <div class="full"><label>Area / Landmark *</label><input required id="jArea" placeholder="e.g. Shyam Nagar Pole 4" /></div>
+          <div>
+            <label>Splitter Type</label>
+            <select id="jSplitter" onchange="autoFillPorts()">
+              <option value="8">1:8 Splitter (8 Ports)</option>
+              <option value="4">1:4 Splitter (4 Ports)</option>
+              <option value="16">1:16 Splitter (16 Ports)</option>
+            </select>
+          </div>
+          <div><label>Total Ports</label><input type="number" required id="jTotal" value="8" /></div>
+          <div><label>Used Ports</label><input type="number" required id="jUsed" value="0" min="0" /></div>
+          <div><label>Input Power (dBm)</label><input id="jPower" placeholder="e.g. -14" /></div>
+          <div class="full"><label>Note (optional)</label><input id="jNote" placeholder="e.g. 2 ports damaged / locked box" /></div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
+          <button type="button" class="btn" onclick="closeModals()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save JC Box</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzRlWJX6_peLuN9nIiYsa1U72ggRTbjIcnU5_RIlWZcOA5Yxtr1vDiDqzrbKGj5e58/exec";
+
+    let customers = JSON.parse(localStorage.getItem("ftth_customers") || "[]");
+    let jcBoxes = JSON.parse(localStorage.getItem("ftth_jcboxes") || "[]");
+    let currentFilter = "All";
+    let currentPage = "dashboard";
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.background = isError ? "#f87171" : "#34d399";
+      t.style.display = "block";
+      setTimeout(() => t.style.display = "none", 2600);
+    }
+
+    // Multi-page & Phone Back Button Support
+    function switchPage(page, push = true) {
+      currentPage = page;
+      document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+      document.getElementById("page-" + page).classList.add("active");
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n.dataset.page === page));
+      if (push) history.pushState({ page }, "", "#" + page);
+      renderAll();
+    }
+
+    window.addEventListener("popstate", (e) => {
+      // Close open modals first when pressing phone back button
+      if (document.querySelector(".modal-backdrop.open")) {
+        document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("open"));
+        return;
+      }
+      if (e.state && e.state.page) {
+        switchPage(e.state.page, false);
+      } else {
+        switchPage("dashboard", false);
+      }
+    });
+
+    function openCustomerModal() {
+      document.getElementById("customerForm").reset();
+      document.getElementById("customerModal").classList.add("open");
+      history.pushState({ modal: true, page: currentPage }, "", "#add-customer");
+    }
+
+    function openJcModal(editId = null) {
+      document.getElementById("jcForm").reset();
+      document.getElementById("jcEditId").value = editId || "";
+      document.getElementById("jcModalTitle").textContent = editId ? "Edit JC Box" : "Add JC Box";
+      if (editId) {
+        const b = jcBoxes.find(x => x.id === editId);
+        if (b) {
+          document.getElementById("jName").value = b.name;
+          document.getElementById("jArea").value = b.area;
+          document.getElementById("jSplitter").value = b.splitter;
+          document.getElementById("jTotal").value = b.total;
+          document.getElementById("jUsed").value = b.used;
+          document.getElementById("jPower").value = b.power || "";
+          document.getElementById("jNote").value = b.note || "";
+        }
+      }
+      document.getElementById("jcModal").classList.add("open");
+      history.pushState({ modal: true, page: currentPage }, "", "#add-jc");
+    }
+
+    function closeModals() {
+      document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("open"));
+      if (location.hash.includes("add-")) history.back();
+    }
+
+    function autoFillPorts() {
+    
