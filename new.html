@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FTTH Port Tracker (Live Cloud + Photo)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top left, #0f172a, #1e293b 45%, #020617);
+      min-height: 100vh;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 12px 12px 80px;
+    }
+    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .glass {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      color: #f8fafc;
+    }
+    .header { display: flex; flex-direction: column; gap: 10px; }
+    .title { font-size: 20px; font-weight: 700; color: #7dd3fc; }
+    .sync-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; margin-top: 4px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #fbbf24; }
+    .dot.ok { background: #34d399; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn-link {
+      border: none; cursor: pointer; font-family: inherit;
+      padding: 8px 14px; border-radius: 12px; font-size: 12px; font-weight: 600;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .btn-primary { background: #0ea5e9; color: #020617; }
+    .btn-sec { background: rgba(255, 255, 255, 0.1); color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.15); }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card { text-align: center; padding: 14px 10px; }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #94a3b8; }
+    .stat-label.green { color: #34d399; }
+    .stat-label.red { color: #fb7185; }
+    .stat-label.blue { color: #38bdf8; }
+    .stat-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .stat-val.green { color: #6ee7b7; }
+    .stat-val.red { color: #fda4af; }
+    .stat-val.blue { color: #7dd3fc; }
+    input, select {
+      width: 100%; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px; padding: 10px 12px; color: #fff; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: #38bdf8; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip { padding: 6px 12px; border-radius: 999px; font-size: 12px; background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12); }
+    .chip.active { background: #0ea5e9; color: #020617; border-color: #0ea5e9; }
+    .card { display: flex; flex-direction: column; gap: 10px; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .card-name { font-size: 16px; font-weight: 700; color: #fff; }
+    .card-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+    .power-badge { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+    .p-good { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.3); }
+    .p-warn { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(251,191,36,0.3); }
+    .p-bad { background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(251,113,133,0.3); }
+    .route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; font-size: 12px; }
+    .f-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,0.4); }
+    .card-bot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal { width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-col { display: flex; flex-direction: column; gap: 8px; }
+    .photo-box { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .photo-box label { font-size: 12px; color: #7dd3fc; font-weight: 600; }
+    .photo-box small { font-size: 11px; color: #94a3b8; }
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #020617; font-size: 12px; font-weight: 700;
+      padding: 8px 16px; border-radius: 999px; display: none; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="glass header">
+      <div>
+        <div class="title">FTTH Port Tracker</div>
+        <div class="sync-row">
+          <span id="syncDot" class="dot"></span>
+          <span id="syncStatus">Connecting to Google Sheet...</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-sec" onclick="loadData()">↻ Sync</button>
+        <button class="btn-sec" onclick="exportCSV()">↓ CSV</button>
+        <button class="btn-primary" onclick="openModal()">+ Add Customer</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="glass stat-card">
+        <div class="stat-label">Total</div>
+        <div id="statTotal" class="stat-val">0</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="stat-label green">Active</div>
+        <div id="statActive" class="stat-val green">0</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="stat-label red">Faulty</div>
+        <div id="statFaulty" class="stat-val red">0</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="stat-label blue">Avg Couplers</div>
+        <div id="statCouplers" class="stat-val blue">0</div>
+      </div>
+    </div>
+
+    <div class="glass">
+      <input id="searchInput" type="text" oninput="render()" placeholder="Search Name, Mobile/ID, Box, Port, Location..." />
+      <div class="chips">
+        <button data-status="All" onclick="setFilter('All')" class="chip active">All</button>
+        <button data-status="Active" onclick="setFilter('Active')" class="chip">Active</button>
+        <button data-status="Faulty" onclick="setFilter('Faulty')" class="chip">Faulty</button>
+        <button data-status="Disconnected" onclick="setFilter('Disconnected')" class="chip">Disconnected</button>
+        <button data-status="Shifted" onclick="setFilter('Shifted')" class="chip">Shifted</button>
+      </div>
+    </div>
+
+    <div id="cardsList" style="display:flex;flex-direction:column;gap:12px;"></div>
+  </div>
+
+  <div id="modal" class="modal-bg">
+    <div class="glass modal">
+      <div class="modal-head">
+        <h2 style="font-size:17px;color:#7dd3fc;">Add New Customer</h2>
+        <button class="btn-sec" onclick="closeModal()" style="padding:4px 10px;">✕</button>
+      </div>
+      <form id="addForm" onsubmit="saveCustomer(event)" class="form-col">
+        <input id="f_name" required placeholder="Customer Name *" />
+        <input id="f_mobileId" placeholder="Mobile / Customer ID" />
+        <input id="f_location" placeholder="Location / Landmark" />
+        <div class="grid-2">
+          <input id="f_box" placeholder="OLT / JC Box" />
+          <input id="f_port" placeholder="Port No." />
+        </div>
+        <div class="grid-2">
+          <select id="f_color">
+            <option>Blue</option><option>Orange</option><option>Green</option><option>Brown</option>
+            <option>Slate</option><option>White</option><option>Red</option><option>Black</option>
+            <option>Yellow</option><option>Violet</option><option>Rose</option><option>Aqua</option>
+          </select>
+          <input id="f_couplers" type="number" min="0" value="0" placeholder="Couplers" />
+        </div>
+        <div class="grid-2">
+          <input id="f_power" placeholder="Power dBm (e.g. -21)" />
+          <select id="f_status">
+            <option>Active</option><option>Faulty</option><option>Disconnected</option><option>Shifted</option>
+          </select>
+        </div>
+        <input id="f_note" placeholder="Extra Note (optional)" />
+
+        <div class="glass-light photo-box">
+          <label>JC Box / Router / Power Meter Photo</label>
+          <input id="f_photo" type="file" accept="image/*" capture="environment" style="padding:6px;" />
+          <small>Saved permanently in Google Drive (FTTH_Photos)</small>
+        </div>
+
+        <div class="grid-2" style="margin-top:6px;">
+          <button type="button" class="btn-sec" onclick="closeModal()">Cancel</button>
+          <button id="saveBtn" type="submit" class="btn-primary">Save to Sheet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzRlWJX6_peLuN9nIiYsa1U72ggRTbjIcnU5_RIlWZcOA5Yxtr1vDiDqzrbKGj5e58/exec";
+    const CACHE_KEY = "ftth_tracker_cache_v4";
+    const COLOR_MAP = {
+      Blue: "#3b82f6", Orange: "#f97316", Green: "#22c55e", Brown: "#92400e",
+      Slate: "#64748b", White: "#f8fafc", Red: "#ef4444", Black: "#111827",
+      Yellow: "#eab308", Violet: "#8b5cf6", Rose: "#f43f5e", Aqua: "#06b6d4"
+    };
+
+    let records = [];
+    let currentFilter = "All";
+
+    function setSyncUI(ok, text) {
+      document.getElementById("syncDot").className = "dot" + (ok ? " ok" : "");
+      document.getElementById("syncStatus").textContent = text;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2500);
+    }
+
+    function powerClass(p) {
+      const num = parseFloat(p);
+      if (isNaN(num)) return "p-good";
+      if (num >= -24) return "p-good";
+      if (num >= -27) return "p-warn";
+      return "p-bad";
+    }
+
+    async function loadData() {
+      setSyncUI(false, "Syncing with Google Sheet...");
+      try {
+        const res = await fetch(API_URL);
+        const json = await res.json();
+        if (json.status === "ok" && Array.isArray(json.data)) {
+          records = json.data;
+          localStorage.setItem(CACHE_KEY, JSON.stringify(records));
+          setSyncUI(true, "Synced with Google Sheet");
+        } else {
+          throw new Error("Bad response");
+        }
+      } catch (err) {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) records = JSON.parse(cached);
+        setSyncUI(false, "Offline / Showing Cached Data");
+      }
+      render();
+    }
+
+    function setFilter(status) {
+      currentFilter = status;
+      document.querySelectorAll(".chip").forEach(btn => {
+        btn.className = "chip" + (btn.dataset.status === status ? " active" : "");
+      });
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const filtered = records.filter(r => {
+        const s = String(r.status || "Active").toLowerCase();
+        const ok = currentFilter === "All" || s.includes(currentFilter.toLowerCase());
+        const hay = (r.name + " " + r.mobileId + " " + r.location + " " + r.box + " " + r.port + " " + r.color + " " + r.status).toLowerCase();
+        return ok && hay.includes(q);
+      });
+
+      document.getElementById("statTotal").textContent = records.length;
+      document.getElementById("statActive").textContent = records.filter(r => String(r.status || "").toLowerCase().includes("active")).length;
+      document.getElementById("statFaulty").textContent = records.filter(r => String(r.status || "").toLowerCase().includes("fault")).length;
+      const tc = records.reduce((s, r) => s + (parseInt(r.couplers) || 0), 0);
+      document.getElementById("statCouplers").textContent = records.length ? (tc / records.length).toFixed(1) : "0";
+
+      const list = document.getElementById("cardsList");
+      if (!filtered.length) {
+        list.innerHTML = '<div class="glass" style="text-align:center;color:#94a3b8;font-size:13px;padding:24px;">Koi customer record nahi mila.</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.slice().reverse().map(r => {
+        const dotColor = COLOR_MAP[r.color] || "#38bdf8";
+        const pText = r.power ? (String(r.power).includes("dBm") ? r.power : r.power + " dBm") : "No dBm";
+        const photoBtn = r.photoUrl
+          ? '<a href="' + r.photoUrl + '" target="_blank" style="color:#6ee7b7;font-weight:600;text-decoration:none;">View Photo ↗</a>'
+          : '';
+        return '<div class="glass card">' +
+          '<div class="card-top">' +
+            '<div>' +
+              '<div class="card-name">' + (r.name || "Unnamed") + '</div>' +
+              '<div class="card-sub">' + (r.mobileId || "-") + ' • ' + (r.location || "-") + '</div>' +
+            '</div>' +
+            '<span class="power-badge ' + powerClass(r.power) + '">' + pText + '</span>' +
+          '</div>' +
+          '<div class="glass-light route">' +
+            '<span style="color:#7dd3fc;font-weight:600;">' + (r.box || "Box?") + '</span>' +
+            '<span style="color:#64748b;">→</span>' +
+            '<span style="font-weight:600;">' + (r.port || "Port?") + '</span>' +
+            '<span style="color:#64748b;">→</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="f-dot" style="background:' + dotColor + '"></span>' + (r.color || "Fiber") + '</span>' +
+            '<span style="color:#64748b;">→</span>' +
+            '<span style="color:#fcd34d;font-weight:600;">' + (r.couplers || 0) + ' Coupler(s)</span>' +
+          '</div>' +
+          '<div class="card-bot">' +
+            '<span style="color:#cbd5e1;">' + (r.status || "Active") + '</span>' +
+            '<div style="display:flex;gap:12px;align-items:center;">' + photoBtn +
+              '<button class="btn-sec" style="padding:4px 10px;" onclick=\'copyDetails(' + JSON.stringify(r).replace(/'/g, "&apos;") + ')\'>Copy Info</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+    }
+
+    function openModal() { document.getElementById("modal").classList.add("open"); }
+    function closeModal() { document.getElementById("modal").classList.remove("open"); }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function saveCustomer(e) {
+      e.preventDefault();
+      const btn = document.getElementById("saveBtn");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      const note = document.getElementById("f_note").value.trim();
+      const statusBase = document.getElementById("f_status").value;
+      const photoFile = document.getElementById("f_photo").files[0];
+
+      const entry = {
+        action: "add",
+        date: new Date().toLocaleDateString("en-GB"),
+        name: document.getElementById("f_name").value.trim(),
+        mobileId: document.getElementById("f_mobileId").value.trim(),
+        location: document.getElementById("f_location").value.trim(),
+        box: document.getElementById("f_box").value.trim(),
+        port: document.getElementById("f_port").value.trim(),
+        color: document.getElementById("f_color").value,
+        couplers: document.getElementById("f_couplers").value || "0",
+        power: document.getElementById("f_power").value.trim(),
+        status: note ? statusBase + " - " + note : statusBase
+      };
+
+      if (photoFile) {
+        entry.photoBase64 = await readFileAsBase64(photoFile);
+        entry.photoMime = photoFile.type || "image/jpeg";
+      }
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify(entry)
+        });
+        const json = await res.json();
+        entry.photoUrl = json.photoUrl || "";
+        delete entry.photoBase64;
+        records.push(entry);
+        localStorage.setItem(CACHE_KEY, JSON.stringify(records));
+        showToast(entry.photoUrl ? "Saved with Photo!" : "Saved to Google Sheet!");
+        setSyncUI(true, "Synced with Google Sheet");
+        document.getElementById("addForm").reset();
+        closeModal();
+        render();
+      } catch (err) {
+        showToast("Save failed—check internet!");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save to Sheet";
+      }
+    }
+
+    function copyDetails(r) {
+      const text = "FTTH Info\nName: " + r.name + "\nID/Mob: " + r.mobileId + "\nBox: " + r.box + " | Port: " + r.port + "\nFiber: " + r.color + " | Couplers: " + r.couplers + "\nPower: " + r.power + "\nStatus: " + r.status + (r.photoUrl ? "\nPhoto: " + r.photoUrl : "");
+      navigator.clipboard.writeText(text).then(() => showToast("Details copied!"));
+    }
+
+    function exportCSV() {
+      const headers = ["Date","Cust Name","Mobile / ID","Location","Box","Port","Fiber Color","Couplers","Power (dBm)","Status","Photo Link"];
+      const rows = records.map(r => [r.date,r.name,r.mobileId,r.location,r.box,r.port,r.color,r.couplers,r.power,r.status,r.photoUrl]
+        .map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(","));
+      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "ftth_tracker_backup.csv";
+      a.click();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
