@@ -1,0 +1,140 @@
+const CUSTOMER_SHEET_NAME = "Sheet1"; // Purane customer tab ka naam
+const JC_SHEET_NAME = "JC_Boxes";
+const MAP_SHEET_NAME = "Fiber_Map";
+const PHOTO_FOLDER_NAME = "FTTH_Photos";
+
+function getOrCreateSheet(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    if (headers && headers.length) sheet.appendRow(headers);
+  }
+  return sheet;
+}
+
+function sheetToObjects(sheet) {
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return [];
+  const headers = rows[0].map(h => String(h).trim().toLowerCase());
+  return rows.slice(1).filter(r => r.join("").trim() !== "").map(row => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = row[i]);
+    return obj;
+  }).reverse();
+}
+
+function mapRowsToObjects(sheet) {
+  const rows = sheet.getDataRange().getValues();
+  return rows.slice(1).filter(r => r[0]).map(r => ({
+    id: String(r[0]), parentId: String(r[1] || ""), type: String(r[2]),
+    name: String(r[3]), color: String(r[4]), port: String(r[5]),
+    power: String(r[6]), location: String(r[7]), status: String(r[8]), note: String(r[9])
+  }));
+}
+
+function doGet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const cSheet = ss.getSheetByName(CUSTOMER_SHEET_NAME) || ss.getSheets()[0];
+  const jSheet = getOrCreateSheet(JC_SHEET_NAME, ["id", "name", "area", "splitter", "total", "used", "power", "note"]);
+  const mSheet = getOrCreateSheet(MAP_SHEET_NAME, ["id", "parentId", "type", "name", "color", "port", "power", "location", "status", "note"]);
+
+  const data = {
+    status: "ok",
+    data: sheetToObjects(cSheet),
+    jcBoxes: sheetToObjects(jSheet),
+    nodes: mapRowsToObjects(mSheet)
+  };
+
+  return ContentService.createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const b = JSON.parse(e.postData.contents);
+    const action = b.action || "addCustomer";
+
+    // --- 1. Route Map: Save / Edit Node ---
+    if (action === "saveMap") {
+      const mSheet = getOrCreateSheet(MAP_SHEET_NAME, ["id", "parentId", "type", "name", "color", "port", "power", "location", "status", "note"]);
+      const rows = mSheet.getDataRange().getValues();
+      const row = [
+        b.id || "n_" + Date.now(), b.parentId || "", b.type || "Secondary", b.name || "",
+        b.color || "", b.port || "", b.power || "", b.location || "", b.status || "Active", b.note || ""
+      ];
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(row[0])) {
+          mSheet.getRange(i + 1, 1, 1, 10).setValues([row]);
+          return ContentService.createTextOutput(JSON.stringify({ status: "ok", id: row[0] })).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+      mSheet.appendRow(row);
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok", id: row[0] })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // --- 2. Route Map: Delete Node ---
+    if (action === "deleteMap") {
+      const mSheet = getOrCreateSheet(MAP_SHEET_NAME, ["id", "parentId", "type", "name", "color", "port", "power", "location", "status", "note"]);
+      const rows = mSheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(b.id)) { mSheet.deleteRow(i + 1); break; }
+      }
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok" })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // --- 3. Purani Site: Save / Edit JC Box ---
+    if (action === "saveJc") {
+      const jSheet = getOrCreateSheet(JC_SHEET_NAME, ["id", "name", "area", "splitter", "total", "used", "power", "note"]);
+      const rows = jSheet.getDataRange().getValues();
+      const rowData = [
+        b.id || "jc_" + Date.now(), b.name || "", b.area || "", b.splitter || "8",
+        b.total || 8, b.used || 0, b.power || "", b.note || ""
+      ];
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(b.id)) {
+          jSheet.getRange(i + 1, 1, 1, 8).setValues([rowData]);
+          return ContentService.createTextOutput(JSON.stringify({ status: "ok", id: rowData[0] })).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+      jSheet.appendRow(rowData);
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok", id: rowData[0] })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // --- 4. Purani Site: Delete JC Box ---
+    if (action === "deleteJc") {
+      const jSheet = getOrCreateSheet(JC_SHEET_NAME, ["id", "name", "area", "splitter", "total", "used", "power", "note"]);
+      const rows = jSheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]) === String(b.id)) { jSheet.deleteRow(i + 1); break; }
+      }
+      return ContentService.createTextOutput(JSON.stringify({ status: "ok" })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // --- 5. Purani Site: Add Customer (Default) ---
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const cSheet = ss.getSheetByName(CUSTOMER_SHEET_NAME) || ss.getSheets()[0];
+    let photoUrl = "";
+    if (b.photoBase64) {
+      const folders = DriveApp.getFoldersByName(PHOTO_FOLDER_NAME);
+      const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(PHOTO_FOLDER_NAME);
+      const blob = Utilities.newBlob(Utilities.base64Decode(b.photoBase64), b.photoType || "image/jpeg", b.photoName || "photo.jpg");
+      const file = folder.createFile(blob);
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      photoUrl = file.getUrl();
+    }
+
+    cSheet.appendRow([
+      b.date || new Date().toLocaleDateString("en-IN"), b.name || "", b.mobile || "", b.location || "",
+      b.box || "", b.port || "", b.color || "", b.couplers || "0", b.power || "",
+      b.status || "Active", b.note || "", photoUrl
+    ]);
+
+    return ContentService.createTextOutput(JSON.stringify({ status: "ok", photoUrl }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
